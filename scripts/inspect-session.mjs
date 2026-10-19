@@ -12,6 +12,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
+import { execFileSync } from 'node:child_process';
 
 const argv = process.argv.slice(2);
 const flag = (name) => argv.includes(`--${name}`);
@@ -50,8 +51,17 @@ function findLogs() {
 
 function readLines(file) {
   const raw = fs.readFileSync(file);
-  const text = file.endsWith('.zstd') ? zlib.zstdDecompressSync(raw).toString('utf8') : raw.toString('utf8');
-  return text.split('\n').filter(Boolean);
+  if (!file.endsWith('.zstd')) return raw.toString('utf8').split('\n').filter(Boolean);
+  // Session logs are appended one zstd frame at a time. Node's zlib decodes only
+  // the first frame (a 2.6 MB log yields a single event), so prefer the real
+  // zstd binary and fall back to zlib with a warning.
+  try {
+    const out = execFileSync('zstd', ['-dc', file], { maxBuffer: 1 << 30, stdio: ['ignore', 'pipe', 'ignore'] });
+    return out.toString('utf8').split('\n').filter(Boolean);
+  } catch {
+    console.error(`warning: no zstd binary; ${path.basename(file)} decoded with node zlib (first frame only)`);
+    return zlib.zstdDecompressSync(raw).toString('utf8').split('\n').filter(Boolean);
+  }
 }
 
 function parse(line) {
