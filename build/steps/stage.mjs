@@ -139,8 +139,10 @@ function copyResourcesExtras() {
   // payload extraction step is expected to have copied them into work/payload.
   const candidates = [
     process.env.DSH_SOURCE_APP,
-    'C:\\Users\\xiaoy\\AppData\\Local\\Programs\\DeepSeek Harness\\resources',
+    // extract.mjs copies icon.png / tray.ico to the payload root, beside app.asar
+    PAYLOAD,
     path.join(PAYLOAD, 'resources'),
+    path.join(PAYLOAD, 'dsh', 'resources'),
   ].filter(Boolean);
   let copied = 0;
   for (const f of ['icon.png', 'tray.ico']) {
