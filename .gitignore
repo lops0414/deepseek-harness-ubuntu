@@ -1,0 +1,9 @@
+# Build outputs and downloaded artifacts
+work/
+dist/
+node_modules/
+
+# Editor / OS noise
+.DS_Store
+Thumbs.db
+*.log

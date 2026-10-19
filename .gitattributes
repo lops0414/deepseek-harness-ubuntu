@@ -1,0 +1,9 @@
+# The build embeds POSIX shell scripts and YAML; keep line endings LF always.
+* text=auto eol=lf
+
+*.png binary
+*.ico binary
+*.exe binary
+*.gz binary
+*.xz binary
+*.whl binary

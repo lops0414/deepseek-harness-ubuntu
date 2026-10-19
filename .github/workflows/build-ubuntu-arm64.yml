@@ -1,0 +1,160 @@
+name: Ubuntu arm64 desktop build
+
+# Repackages the official Windows build of DeepSeek Harness into an
+# Ubuntu 24.04 / arm64 .deb (and optionally an AppImage).
+#
+# The runner is x86_64 on purpose: this is a cross-package job. Nothing is
+# compiled for arm64 - the arm64 Electron/Node/CPython binaries and the
+# manylinux aarch64 wheels are downloaded, then assembled into an arm64 deb.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to repackage (empty = latest nightly on the official feed)'
+        required: false
+        default: ''
+      installer_url:
+        description: 'Installer URL override (empty = resolve from the official feed)'
+        required: false
+        default: ''
+      build_appimage:
+        description: 'Also build the AppImage'
+        type: boolean
+        default: true
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write # attach builds to the release when a tag is pushed
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build arm64 deb
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # The payload plus intermediate trees peak around 5 GiB.
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+                      /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          sudo apt-get clean
+          df -h /
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install packaging tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            dpkg-dev xz-utils curl python3-pip
+          # `7zip` ships 7zz (>=21.07). p7zip's 16.02 cannot read the NSIS-3
+          # Unicode installers electron-builder produces.
+          sudo apt-get install -y --no-install-recommends 7zip || sudo apt-get install -y p7zip-full
+          echo "7-Zip: $(command -v 7zz || command -v 7z)"
+          dpkg-deb --version | head -1
+          python3 -m pip --version
+
+      - name: Resolve installer
+        id: feed
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_URL: ${{ inputs.installer_url }}
+        run: node scripts/resolve-feed.mjs >> "$GITHUB_OUTPUT"
+
+      - name: Show target
+        run: |
+          echo "version : ${{ steps.feed.outputs.version }}"
+          echo "installer: ${{ steps.feed.outputs.url }}"
+
+      - name: Ensure installer matches the published checksum
+        if: steps.feed.outputs.sha512 != ''
+        env:
+          EXPECTED: ${{ steps.feed.outputs.sha512 }}
+          URL: ${{ steps.feed.outputs.url }}
+        run: |
+          # extract.mjs will download the same file; verify it here once.
+          mkdir -p work/installer
+          FILE="work/installer/$(basename "$URL")"
+          if [ ! -f "$FILE" ]; then
+            curl -L --fail --show-error --retry 3 -o "$FILE" "$URL"
+          fi
+          ACTUAL=$(openssl dgst -sha512 -binary "$FILE" | openssl base64 -A)
+          if [ "$ACTUAL" != "$EXPECTED" ]; then
+            echo "::error::installer sha512 mismatch"
+            echo "expected: $EXPECTED"
+            echo "actual  : $ACTUAL"
+            exit 1
+          fi
+          echo "installer checksum OK"
+
+      - name: Cache downloaded artifacts
+        uses: actions/cache@v4
+        with:
+          path: work/cache
+          key: dsh-cache-${{ steps.feed.outputs.version }}-${{ hashFiles('build/steps/fetch.mjs') }}
+          restore-keys: |
+            dsh-cache-${{ steps.feed.outputs.version }}-
+            dsh-cache-
+
+      - name: Extract official build
+        run: node build/steps/extract.mjs --url "${{ steps.feed.outputs.url }}"
+
+      - name: Fetch upstream arm64 artifacts
+        run: node build/steps/fetch.mjs
+
+      - name: Stage application tree
+        run: node build/steps/stage.mjs
+
+      - name: Patch for Linux and rebuild manifests
+        run: node build/steps/finalize.mjs
+
+      - name: Build Python runtime
+        run: node build/steps/python.mjs
+
+      - name: Package
+        env:
+          APPIMAGE: ${{ inputs.build_appimage }}
+        run: |
+          if [ "$APPIMAGE" = "false" ]; then
+            node build/steps/pack.mjs --no-appimage
+          else
+            node build/steps/pack.mjs
+          fi
+
+      - name: Report artifacts
+        run: |
+          ls -lh dist/
+          dpkg-deb -I dist/*.deb | sed -n '1,20p'
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: deepseek-harness-${{ steps.feed.outputs.version }}-arm64
+          path: |
+            dist/*.deb
+            dist/*.AppImage
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Attach to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/*.deb
+            dist/*.AppImage
+          generate_release_notes: true
