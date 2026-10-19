@@ -123,6 +123,6 @@ for (const log of targets) {
 
 console.log(`\n--- ${failures} matching event(s) across ${targets.length} session(s), ${total} events scanned ---`);
 if (!failures) {
-  console.log('No retry/error records. If the UI still shows connection errors, raise the log');
-  console.log('level (DSH_LOG_LEVEL=debug) or reproduce and re-run with --all.');
+  console.log('No retry/error records in these sessions. Reproduce the failure, then');
+  console.log('re-run with --all (or --grep <text>) to scan every session.');
 }
