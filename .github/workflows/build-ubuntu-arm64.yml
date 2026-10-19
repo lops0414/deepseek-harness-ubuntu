@@ -158,3 +158,5 @@ jobs:
             dist/*.deb
             dist/*.AppImage
           generate_release_notes: true
+          # rc/beta/alpha builds are previews, not stable releases
+          prerelease: ${{ contains(steps.feed.outputs.version, 'rc') || contains(steps.feed.outputs.version, 'beta') || contains(steps.feed.outputs.version, 'alpha') }}
