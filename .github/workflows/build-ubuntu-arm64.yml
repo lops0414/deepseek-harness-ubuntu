@@ -1,7 +1,11 @@
 name: Ubuntu arm64 desktop build
 
 # Repackages the official Windows build of DeepSeek Harness into an
-# Ubuntu 24.04 / arm64 .deb (and optionally an AppImage).
+# Ubuntu / arm64 .deb (and optionally an AppImage).
+#
+# The target Ubuntu release is a parameter, defaulting to 24.04. Resolution
+# order: workflow_dispatch input > repo variable UBUNTU_VERSION > 24.04. It only
+# drives the runner label and the package description, not any binary choice.
 #
 # The runner is x86_64 on purpose: this is a cross-package job. Nothing is
 # compiled for arm64 - the arm64 Electron/Node/CPython binaries and the
@@ -22,6 +26,10 @@ on:
         description: 'Also build the AppImage'
         type: boolean
         default: true
+      ubuntu_version:
+        description: 'Target Ubuntu release (empty = repo variable UBUNTU_VERSION, else 24.04)'
+        required: false
+        default: ''
   push:
     tags:
       - 'v*'
@@ -36,8 +44,12 @@ concurrency:
 jobs:
   build:
     name: Build arm64 deb
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-${{ inputs.ubuntu_version || vars.UBUNTU_VERSION || '24.04' }}
     timeout-minutes: 90
+
+    env:
+      # Same value the runner label used, so the deb description matches the host.
+      DSH_UBUNTU_VERSION: ${{ inputs.ubuntu_version || vars.UBUNTU_VERSION || '24.04' }}
 
     steps:
       - name: Checkout

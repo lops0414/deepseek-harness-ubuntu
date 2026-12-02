@@ -1,9 +1,11 @@
 #!/usr/bin/env node
-// Build orchestrator for the DeepSeek Harness Ubuntu 24.04 arm64 desktop app.
+// Build orchestrator for the DeepSeek Harness Ubuntu arm64 desktop app.
 //
 //   node build.mjs                     # full pipeline
 //   node build.mjs fetch stage         # selected steps, in order
 //   node build.mjs pack --no-appimage  # extra args go to the last step
+//
+// Target release defaults to 24.04; override with DSH_UBUNTU_VERSION.
 //
 // Steps:
 //   extract   official Windows build  -> work/payload      (needs --app-dir / --installer)
@@ -13,6 +15,7 @@
 //   python    cpython + wheels        -> dist/stage        (Office skills runtime)
 //   pack      dist/stage              -> dist/*.deb, *.AppImage
 import process from 'node:process';
+import { UBUNTU_LABEL } from './scripts/lib/target.mjs';
 
 const DEFAULT_STEPS = ['fetch', 'stage', 'finalize', 'python', 'pack'];
 const STEPS = ['extract', ...DEFAULT_STEPS];
@@ -30,6 +33,8 @@ async function main() {
     console.error(`unknown step(s): ${only.filter((s) => !STEPS.includes(s)).join(', ')}`);
     process.exit(2);
   }
+
+  console.log(`target: ${UBUNTU_LABEL} arm64`);
 
   for (const step of selected) {
     const started = Date.now();

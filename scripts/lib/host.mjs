@@ -1,6 +1,6 @@
 // Cross-platform host helpers.
 //
-// The build runs natively on Linux (GitHub Actions, ubuntu-24.04) and through
+// The build runs natively on Linux (GitHub Actions, ubuntu-<release>) and through
 // WSL on Windows (local development). Every POSIX command and every path handed
 // to it goes through this module so the two environments stay interchangeable.
 import { spawnSync } from 'node:child_process';

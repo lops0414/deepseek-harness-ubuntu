@@ -11,6 +11,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { writeTar } from '../../scripts/lib/archive.mjs';
 import { toShellPath, runShell, requirePackagingTools } from '../../scripts/lib/host.mjs';
+import { UBUNTU_VERSION } from '../../scripts/lib/target.mjs';
 import { ROOT } from './fetch.mjs';
 
 const STAGE = path.join(ROOT, 'dist', 'stage');
@@ -227,7 +228,7 @@ function buildDebRoot(version) {
     'Recommends: fonts-liberation, fonts-dejavu-core, fonts-crosextra-carlito, fonts-crosextra-caladea',
     'Description: DeepSeek Harness desktop client',
     ' AI coding agent desktop client for DeepSeek Harness, packaged for',
-    ' Ubuntu 24.04 on arm64. Ships the Electron shell, the bundled dsh',
+    ` Ubuntu ${UBUNTU_VERSION} on arm64. Ships the Electron shell, the bundled dsh`,
     ' runtime, a standalone Node.js and Python for the Office skills.',
     '',
   ].join('\n');

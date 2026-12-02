@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Assemble a runnable Ubuntu-24.04 arm64 application tree from:
+// Assemble a runnable Ubuntu arm64 application tree from:
 //   * the extracted official Windows payload (work/payload)
 //   * cached Linux-arm64 artifacts (work/cache)
 // Output: dist/stage, laid out exactly as the Electron shell expects.
