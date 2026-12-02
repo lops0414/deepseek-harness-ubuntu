@@ -1,7 +1,8 @@
-# DeepSeek Harness — Ubuntu 24.04 arm64 桌面端构建
+# DeepSeek Harness — Ubuntu arm64 桌面端构建
 
 官方的 DeepSeek Harness 桌面端只发布了 **Windows x64** 安装包（`win32-x64`），没有
-Linux 版本。本仓库把官方 Windows 构建「手术式」重打包成 **Ubuntu 24.04 / arm64**
+Linux 版本。本仓库把官方 Windows 构建「手术式」重打包成 **Ubuntu / arm64**
+（目标版本默认 24.04，可配置，见[目标 Ubuntu 版本](#目标-ubuntu-版本)）
 可安装的 `.deb` 和 `.AppImage`。
 
 > 这不是 DeepSeek 官方发布物。详见文末[许可与分发](#许可与分发)。
@@ -23,7 +24,7 @@ deepseek-harness            # 或从应用菜单启动 "DeepSeek Harness"
 dsh --version               # 命令行入口（/usr/bin/dsh）
 ```
 
-`postinst` 会自动完成两件在 Ubuntu 24.04 上必需的事：
+`postinst` 会自动完成两件 Ubuntu 上必需的事（首次在 24.04 上验证）：
 
 1. `chown root:root` + `chmod 4755 /opt/deepseek-harness/chrome-sandbox`
    —— 否则 Chromium 沙箱在限制了非特权 user namespace 的内核上直接拒绝启动。
@@ -58,12 +59,28 @@ sudo apt install fonts-liberation fonts-dejavu-core \
 
 构建脚本会在两种宿主上自动切换：
 
-* **Linux**（CI 的 `ubuntu-24.04` runner）——原生执行 `dpkg-deb` / `7z` / `pip`
+* **Linux**（CI 的 `ubuntu-24.04` runner，随目标版本变化）——原生执行 `dpkg-deb` / `7z` / `pip`
 * **Windows** ——通过 WSL2（发行版 `Ubuntu-22.04`，可用 `DSH_WSL_DISTRO` 覆盖）执行同样的 POSIX 命令
 
 > 这是**交叉打包**：不需要 arm64 机器。arm64 的 Electron / Node / CPython 二进制和
 > manylinux aarch64 wheels 都是下载来的，`dpkg-deb` 在 x86_64 上照样能产出
 > `Architecture: arm64` 的包。
+
+### 目标 Ubuntu 版本
+
+目标发行版是一个**参数**，默认 `24.04`，不需要改代码。定义在
+[`scripts/lib/target.mjs`](scripts/lib/target.mjs)，通过环境变量 `DSH_UBUNTU_VERSION` 覆盖：
+
+```bash
+DSH_UBUNTU_VERSION=26.04 node build.mjs          # 本地构建
+```
+
+CI 里的解析顺序是 **工作流输入 `ubuntu_version` > 仓库变量 `UBUNTU_VERSION` > `24.04`**，
+同一个值同时决定 runner 标签（`runs-on`）和 deb 的 `Description` 字段。
+
+这个值只影响文档与包描述这类人眼可见的标签，**不参与任何二进制选择**——Electron、
+Node、CPython 版本全部从官方 payload 推导，与宿主发行版无关。所以改成别的版本号并不会
+让产物「变成」对应发行版的构建；真要换目标系统，还需自行验证 glibc 下限与依赖包名。
 
 ### 前置条件
 
@@ -80,7 +97,8 @@ sudo apt install fonts-liberation fonts-dejavu-core \
 ## GitHub Actions
 
 工作流：[`.github/workflows/build-ubuntu-arm64.yml`](.github/workflows/build-ubuntu-arm64.yml)
-（`ubuntu-24.04` runner，**手动触发**）。
+（`ubuntu-24.04` runner，**手动触发**；目标版本可用输入项 `ubuntu_version` 或仓库变量
+`UBUNTU_VERSION` 覆盖）。
 
 ### 用法
 
